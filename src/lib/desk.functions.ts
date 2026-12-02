@@ -15,10 +15,11 @@ export const askDesk = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { generateChatCompletion, GatewayError } = await import("@lovable.dev/ai-gateway");
     const shapes = {
-      plan: `{"blocks":[{"label":"Deep focus","minutes":60,"category":"...","tasks":["..."]}],"note":"one encouraging sentence"}  — total about 240 minutes, labels are short names only (never clock times), 4-6 blocks including one or two 10-15 min breaks (category "Break"). 2-4 small concrete tasks per block, each doable in 10-25 minutes, starting with a verb.`,
-      suggest: `{"topics":[{"category":"...","title":"short micro-topic","why":"one line","checklist":["3-5 tiny steps"]}]} — 6 topics across the chosen categories, PLUS always 2-3 extra topics with category "Hobby Maxxing" (French, reading, or gaming).`,
-      stuck: `{"nudge":"one warm sentence","tasks":["3 ultra-small 2-5 minute starter tasks"]}`,
+      plan: `{"blocks":[{"label":"Deep focus","minutes":60,"category":"...","tasks":["..."]}],"note":"one encouraging sentence"} — total about 240 minutes, 4-5 blocks including one 10-15 min break (category "Break"). Labels are 1-3 words, never clock times. Add 2-3 concrete 10-25 min tasks per block, each starting with a verb and using at most 12 words. Keep the note under 15 words.`,
+      suggest: `{"topics":[{"category":"...","title":"short micro-topic","why":"one line","checklist":["3 tiny steps"]}]} — 6 topics across the chosen categories, PLUS 2 extra topics with category "Hobby Maxxing" (French, reading, or gaming). Titles: max 6 words. Why: max 10 words. Exactly 3 checklist steps per topic, each max 8 words.`,
+      stuck: `{"nudge":"one warm sentence under 15 words","tasks":["3 ultra-small 2-5 minute starter tasks, each max 8 words"]}`,
     };
+    const outputLimits = { plan: 1200, suggest: 1400, stuck: 300 } as const;
     const input = `You are a friendly ADHD-aware desk coach for Angelica. Keep things tiny, concrete, dopamine-friendly. "Hobby Maxxing" covers her hobbies: learning French, reading, and gaming (emulator experimenting, cozy games, PS5 Call of Duty).
 Chosen focus categories: ${data.categories.join(", ") || "any"}.
 Use these exact category names only: ${CATS.map((c) => c.name).join(", ")}, or "Break" for breaks. Keep each block focused on a single category. French, books, reading for pleasure, and gaming belong to "Hobby Maxxing"; Lovable belongs to "Technology", not "Creative" or "Learning Claude". Never invent categories or combine category names.
@@ -27,12 +28,14 @@ What she's taught you before (her notebook, newest last):
 ${data.notebook.map((n) => "- " + n).join("\n") || "(nothing yet)"}
 ${data.currentTasks?.length ? "Current open tasks: " + data.currentTasks.join("; ") : ""}
 Today's prompt: ${data.prompt || "(none)"}
-Return JSON only in this shape: ${shapes[data.mode]}`;
+Be concise. Return JSON only in this shape, with no markdown, preamble, explanation, or extra keys: ${shapes[data.mode]}`;
     try {
       const res = await generateChatCompletion({
         model: "google/gemini-3.8-flash",
         messages: [{ role: "user", content: input }],
         response_format: { type: "json_object" },
+        reasoning: { effort: "low" },
+        max_tokens: outputLimits[data.mode],
       });
       const raw = res.choices?.[0]?.message?.content;
       const text = (typeof raw === "string" ? raw : "").replace(/^```(?:json)?\s*|\s*```$/g, "").trim();
