@@ -6,6 +6,7 @@ import { Check, Loader2, LifeBuoy, Sparkles, Plus, Trash2, BookOpen, Wand2, Cloc
 import { askDesk } from "@/lib/desk.functions";
 import { CATS, colorOf, deskCategory } from "@/lib/desk-categories";
 import { dailyTaskCounts } from "@/lib/desk-week";
+import { addOwnTask, type Task, type Block } from "@/lib/desk-tasks";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -25,8 +26,6 @@ export const Route = createFileRoute("/")({
   component: Desk,
 });
 
-type Task = { id: string; text: string; done: boolean };
-type Block = { id: string; label: string; minutes: number; category: string; tasks: Task[] };
 type Topic = { category: string; title: string; why: string; checklist: string[] };
 
 const bg: Record<string, string> = { "cat-1": "bg-cat-1", "cat-2": "bg-cat-2", "cat-3": "bg-cat-3", "cat-4": "bg-cat-4", "cat-5": "bg-cat-5", "cat-6": "bg-cat-6", "cat-7": "bg-cat-7", "cat-8": "bg-cat-8", "muted-foreground": "bg-muted-foreground" };
@@ -229,11 +228,11 @@ function Desk() {
   }
 
   function addOwn() {
-    if (!newTask.trim()) return;
-    setPlan((p) => {
-      const blocks = p.blocks.length ? p.blocks : [{ id: uid(), label: "My tasks", minutes: 30, category: "", tasks: [] }];
-      return { ...p, date: p.date || today(), blocks: blocks.map((b, i) => i === blocks.length - 1 ? { ...b, tasks: [...b.tasks, { id: uid(), text: newTask.trim(), done: false }] } : b) };
-    });
+    const text = newTask.trim();
+    if (!text) return;
+    const task: Task = { id: uid(), text, done: false };
+    const blockId = uid();
+    setPlan((p) => ({ ...p, date: p.date || today(), blocks: addOwnTask(p.blocks, task, blockId) }));
     setNewTask("");
   }
 
@@ -318,7 +317,7 @@ function Desk() {
                   return (
                     <div key={b.id} className={cn("rounded-2xl border-l-8 bg-background p-4", border[c], bd && "opacity-60")}>
                       <div className="mb-2 flex items-center justify-between gap-2">
-                        <p className="flex items-baseline gap-2"><span className="font-display text-2xl font-bold tabular-nums">{b.minutes} min</span><span className="text-sm text-muted-foreground">{b.label.replace(/^\s*\d{1,2}(:\d{2})?\s*(am|pm)?\s*[–—-]\s*\d{1,2}(:\d{2})?\s*(am|pm)?\s*[·:|-]?\s*/i, "")}</span></p>
+                        <p className="flex items-baseline gap-2">{b.minutes > 0 && <span className="font-display text-2xl font-bold tabular-nums">{b.minutes} min</span>}<span className="text-sm text-muted-foreground">{b.label.replace(/^\s*\d{1,2}(:\d{2})?\s*(am|pm)?\s*[–—-]\s*\d{1,2}(:\d{2})?\s*(am|pm)?\s*[·:|-]?\s*/i, "")}</span></p>
                         <div className="flex items-center gap-2">
                           <button aria-label="Remove block" onClick={() => setPlan((p) => ({ ...p, blocks: p.blocks.filter((x) => x.id !== b.id) }))} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
                         </div>
